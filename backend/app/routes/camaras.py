@@ -1,12 +1,22 @@
 from flask import Blueprint, Response, request, jsonify
-import cv2
 import requests
 from app.utils.database import mongo
 from bson import ObjectId
 
+# ✅ Intentamos importar OpenCV. Si falla en Render, no tumba el servidor.
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+    print("⚠️ OpenCV no está instalado. Las cámaras no transmitirán video en este servidor.")
+
 camaras_bp = Blueprint('camaras', __name__, url_prefix='/api/camaras')
 
 def generate_frames(rtsp_url):
+    if cv2 is None:
+        print("❌ cv2 no está disponible para generar frames.")
+        return
+        
     cap = cv2.VideoCapture(rtsp_url)
     if not cap.isOpened():
         print(f"❌ No se pudo conectar a la cámara: {rtsp_url}")
@@ -23,6 +33,9 @@ def generate_frames(rtsp_url):
 
 @camaras_bp.route('/video_feed/<identificador>', methods=['GET'])
 def video_feed(identificador):
+    if cv2 is None:
+        return "Servicio de cámaras no disponible en este servidor de producción (Falta OpenCV).", 503
+
     cliente = mongo.db.clientes.find_one({"dispositivos_asignados.id": identificador})
     if not cliente:
         cliente = mongo.db.clientes.find_one({"sensores_asignados.identificador": identificador})
