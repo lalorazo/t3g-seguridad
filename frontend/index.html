@@ -646,7 +646,10 @@
         // ============================================
         // API
         // ============================================
-        const API_BASE = `${window.location.protocol}//${window.location.hostname}:5000/api`;
+        const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? `${window.location.protocol}//${window.location.hostname}:5000/api`
+            : `${window.location.protocol}//${window.location.hostname}/api`;
+            
         let cart = JSON.parse(localStorage.getItem('t3g_cart') || '[]');
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -733,10 +736,19 @@
             try {
                 const res = await fetch(`${API_BASE}/kits/`);
                 const kits = await res.json();
-                if (!kits || kits.length === 0) {
+                
+                // ✅ Validación para evitar el error "kits.forEach is not a function"
+                if (!Array.isArray(kits)) {
+                    console.error("La API no devolvió una lista de kits:", kits);
+                    grid.innerHTML = '<p class="loading">Error al cargar kits (Base de datos vacía)</p>';
+                    return;
+                }
+                
+                if (kits.length === 0) {
                     grid.innerHTML = '<p class="loading">No hay kits disponibles</p>';
                     return;
                 }
+                
                 grid.innerHTML = '';
                 kits.forEach(kit => {
                     const card = document.createElement('div');
